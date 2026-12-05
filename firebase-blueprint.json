@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Profil pembelajaran murid Tahun 4 yang merangkumi kemajuan modul, kelemahan topik, dan catatan guru.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "kelas": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "authMode": {
+          "type": "string",
+          "enum": ["google", "profil_kelas"]
+        },
+        "tier1Best": { "type": "number" },
+        "tier2Best": { "type": "number" },
+        "tier3Best": { "type": "number" },
+        "totalStars": { "type": "number" },
+        "masteredCount": { "type": "number" },
+        "masteredCardIds": { "type": "array" },
+        "exploredLettersCount": { "type": "number" },
+        "syllablesBuiltCount": { "type": "number" },
+        "spellingCompletedIds": { "type": "array" },
+        "spellingCompletedCount": { "type": "number" },
+        "weakTopics": { "type": "array" },
+        "lastModule": { "type": "string", "maxLength": 40 },
+        "teacherNote": { "type": "string", "maxLength": 280 },
+        "assignedFocus": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "nama",
+        "kelas",
+        "authMode",
+        "tier1Best",
+        "tier2Best",
+        "tier3Best",
+        "totalStars",
+        "masteredCount",
+        "masteredCardIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentPrivateInfo": {
+      "title": "StudentPrivateInfo",
+      "description": "Maklumat peribadi (e-mel) yang diasingkan daripada profil awam murid.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Rekod percubaan kuiz 3 peringkat termasuk topik yang belum dikuasai.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "kelas": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "tier": { "type": "number" },
+        "tierTitle": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "score": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "starsEarned": { "type": "number" },
+        "wrongTopics": { "type": "array" },
+        "wrongQuestionIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "nama",
+        "kelas",
+        "tier",
+        "tierTitle",
+        "score",
+        "correctCount",
+        "totalQuestions",
+        "starsEarned",
+        "createdAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Tugasan atau pengumuman kelas daripada Guru Admin kepada murid.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "message": { "type": "string", "minLength": 3, "maxLength": 280 },
+        "targetKelas": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "title", "message", "targetKelas", "active", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Senarai UID guru pentadbir yang diberi kuasa memantau semua murid.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["guru"] }
+      },
+      "required": ["uid", "role"]
+    }
+  },
+  "firestore": {
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Profil murid Tahun 4, kemajuan modul, kelemahan topik, dan catatan guru."
+    },
+    "/students/{studentId}/private/info": {
+      "schema": { "$ref": "#/entities/StudentPrivateInfo" },
+      "description": "Maklumat peribadi PII (e-mel) yang hanya boleh dibaca oleh pemilik atau guru pentadbir."
+    },
+    "/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Rekod keputusan kuiz 3 peringkat dan topik yang salah."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Pengumuman dan tugasan mingguan daripada Guru Admin."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Dokumen peranan guru pentadbir (bacaan sahaja dari klien)."
+    }
+  }
+}

@@ -1,0 +1,237 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        ('email' in request.auth.token &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() == 'khairul590@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprints
+    function isValidStringList(listData, maxCount, maxLen) {
+      return listData is list &&
+        listData.size() <= maxCount &&
+        (listData.size() == 0 || (listData[0] is string && listData[0].size() <= maxLen));
+    }
+
+    function isValidStudentProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'nama', 'kelas', 'authMode',
+          'tier1Best', 'tier2Best', 'tier3Best',
+          'totalStars', 'masteredCount', 'masteredCardIds',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'nama', 'kelas', 'authMode',
+          'tier1Best', 'tier2Best', 'tier3Best',
+          'totalStars', 'masteredCount', 'masteredCardIds',
+          'exploredLettersCount', 'syllablesBuiltCount',
+          'spellingCompletedIds', 'spellingCompletedCount',
+          'weakTopics', 'lastModule', 'teacherNote', 'assignedFocus',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 80 &&
+        data.kelas is string && data.kelas.size() >= 2 && data.kelas.size() <= 40 &&
+        data.authMode in ['google', 'profil_kelas'] &&
+        data.tier1Best is number && data.tier1Best >= 0 && data.tier1Best <= 100 &&
+        data.tier2Best is number && data.tier2Best >= 0 && data.tier2Best <= 100 &&
+        data.tier3Best is number && data.tier3Best >= 0 && data.tier3Best <= 100 &&
+        data.totalStars is number && data.totalStars >= 0 && data.totalStars <= 10000 &&
+        data.masteredCount is number && data.masteredCount >= 0 && data.masteredCount <= 100 &&
+        isValidStringList(data.masteredCardIds, 100, 64) &&
+        (!('exploredLettersCount' in data) || (data.exploredLettersCount is number && data.exploredLettersCount >= 0 && data.exploredLettersCount <= 37)) &&
+        (!('syllablesBuiltCount' in data) || (data.syllablesBuiltCount is number && data.syllablesBuiltCount >= 0 && data.syllablesBuiltCount <= 1000)) &&
+        (!('spellingCompletedIds' in data) || isValidStringList(data.spellingCompletedIds, 30, 64)) &&
+        (!('spellingCompletedCount' in data) || (data.spellingCompletedCount is number && data.spellingCompletedCount >= 0 && data.spellingCompletedCount <= 30)) &&
+        (!('weakTopics' in data) || isValidStringList(data.weakTopics, 15, 60)) &&
+        (!('lastModule' in data) || (data.lastModule is string && data.lastModule.size() <= 40)) &&
+        (!('teacherNote' in data) || (data.teacherNote is string && data.teacherNote.size() <= 280)) &&
+        (!('assignedFocus' in data) || (data.assignedFocus is string && data.assignedFocus.size() <= 80)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudentPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() <= 120 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.keys().hasAll([
+          'uid', 'nama', 'kelas', 'tier', 'tierTitle',
+          'score', 'correctCount', 'totalQuestions', 'starsEarned', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'nama', 'kelas', 'tier', 'tierTitle',
+          'score', 'correctCount', 'totalQuestions', 'starsEarned',
+          'wrongTopics', 'wrongQuestionIds', 'createdAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 80 &&
+        data.kelas is string && data.kelas.size() >= 2 && data.kelas.size() <= 40 &&
+        data.tier is int && data.tier >= 1 && data.tier <= 3 &&
+        data.tierTitle is string && data.tierTitle.size() >= 3 && data.tierTitle.size() <= 80 &&
+        data.score is number && data.score >= 0 && data.score <= 100 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 50 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50 &&
+        data.correctCount <= data.totalQuestions &&
+        data.starsEarned is int && data.starsEarned >= 0 && data.starsEarned <= 3 &&
+        (!('wrongTopics' in data) || isValidStringList(data.wrongTopics, 15, 60)) &&
+        (!('wrongQuestionIds' in data) || isValidStringList(data.wrongQuestionIds, 25, 32)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll([
+          'authorUid', 'authorName', 'title', 'message', 'targetKelas', 'active', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorUid', 'authorName', 'title', 'message', 'targetKelas', 'active', 'createdAt'
+        ]) &&
+        isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        data.message is string && data.message.size() >= 3 && data.message.size() <= 280 &&
+        data.targetKelas is string && data.targetKelas.size() >= 2 && data.targetKelas.size() <= 40 &&
+        data.active is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // Collection: /students/{studentId}
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && (isOwner(studentId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(studentId) &&
+        isValidStudentProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        studentId == request.auth.uid &&
+        !('teacherNote' in incoming()) &&
+        !('assignedFocus' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(studentId) &&
+        isValidStudentProfile(incoming()) &&
+        (isOwner(studentId) || isAdmin()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(studentId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'nama', 'kelas', 'tier1Best', 'tier2Best', 'tier3Best',
+              'totalStars', 'masteredCount', 'masteredCardIds',
+              'exploredLettersCount', 'syllablesBuiltCount',
+              'spellingCompletedIds', 'spellingCompletedCount',
+              'weakTopics', 'lastModule', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(studentId) && isAdmin();
+
+      // Split PII subcollection: /students/{studentId}/private/info
+      match /private/{docId} {
+        allow get: if isValidId(studentId) && isValidId(docId) && docId == 'info' && (isOwner(studentId) || isAdmin());
+        allow list: if false;
+        allow create, update: if isVerified() &&
+          isValidId(studentId) &&
+          isValidId(docId) &&
+          docId == 'info' &&
+          isOwner(studentId) &&
+          isValidStudentPrivateInfo(incoming()) &&
+          incoming().uid == request.auth.uid &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(studentId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // Collection: /quizAttempts/{attemptId}
+    match /quizAttempts/{attemptId} {
+      allow get: if isValidId(attemptId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(attemptId) &&
+        isValidQuizAttempt(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update, delete: if isValidId(attemptId) && isAdmin();
+    }
+
+    // Collection: /announcements/{announcementId}
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isSignedIn() && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+
+      allow create: if isAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'message', 'targetKelas', 'active'
+        ]);
+
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // Collection: /admins/{adminUid}
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Pintar Jawi Tahun 4",
+  "description": "Aplikasi pembelajaran interaktif Jawi Tahun 4 mengikut silibus KSSR dengan sebutan audio, pembina suku kata, latihan ejaan kanan-ke-kiri, kad imbas, kuiz 3 peringkat, dan Panel Guru.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
